@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <title>Oui Oui, Gluten Non Non</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #101d32;
+            color: white;
+            font: 16px system-ui, sans-serif;
+            text-align: center;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+        }
+
+        main {
+            width: min(960px, 96vw);
+            padding: 18px 0;
+        }
+
+        h1 {
+            font-size: clamp(25px, 5vw, 48px);
+            margin: 8px 0;
+        }
+
+        h2 {
+            font-size: clamp(24px, 5vw, 48px);
+            margin: 0;
+            color: #ffd39a;
+        }
+
+        p {
+            margin: 4px 0;
+        }
+
+        small {
+            letter-spacing: 3px;
+            color: #e8c88e;
+        }
+
+        .flag {
+            height: 6px;
+            background: linear-gradient(
+                90deg,
+                #2456a8 33.33%,
+                white 33.33%,
+                white 66.66%,
+                #df424c 66.66%
+            );
+            border-radius: 4px;
+        }
+
+        .stage {
+            position: relative;
+            border: 4px solid #e8c88e;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #f7e8d1;
+        }
+
+        canvas {
+            width: 100%;
+            display: block;
+            touch-action: none;
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #102039e8;
+            padding: 12px;
+            gap: 8px;
+        }
+
+        .overlay[hidden] {
+            display: none;
+        }
+
+        button,
+        select {
+            font: inherit;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 17px;
+            background: #f5d59d;
+            color: #14243b;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #ffe6b8;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        button:focus-visible {
+            outline: 3px solid #ff5555;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 12px;
+        }
+
+        #message {
+            font-size: clamp(14px, 2.6vw, 23px);
+        }
+
+        @media (max-width: 550px) {
+            .overlay {
+                gap: 3px;
+            }
+
+            .overlay p {
+                font-size: 12px;
+            }
+
+            button,
+            select {
+                padding: 7px 10px;
+            }
+
+            small {
+                letter-spacing: 1px;
+            }
+        }
+    
+        canvas { height: auto; }
+        button { touch-action: manipulation; min-height: 48px; }
+        #jump, #duck { touch-action: none; user-select: none; -webkit-user-select: none; }
+        @media (max-width: 649px) {
+            body { min-height: 100dvh; display: block; }
+            main { width: 100%; padding: max(12px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
+            h1 { font-size: clamp(22px, 6vw, 34px); }
+            .stage { border-width: 2px; }
+            .overlay { gap: 12px; padding: 16px; }
+            .overlay p { font-size: 15px; }
+            .controls { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0; }
+            #jump, #duck { min-height: 66px; font-size: 20px; }
+            #start { min-height: 52px; width: min(240px, 90%); }
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+
+        <div class="flag"></div>
+
+        <small>SECRET SANTA • CHRISTMAS IN PARIS</small>
+
+        <h1>🇫🇷 Oui Oui, Gluten Non Non</h1>
+
+        <p>Born French. Forced to dodge baguettes.</p>
+
+        <div class="stage">
+
+            <canvas
+                id="gameCanvas"
+                width="900"
+                height="420"
+                aria-label="Gluten endless runner game">
+            </canvas>
+
+            <!-- Start, pause and game-over menu -->
+            <div class="overlay" id="overlay">
+
+                <h2 id="heading">Bienvenue !</h2>
+
+                <p id="message">One crumb. Game over.</p>
+
+                <p id="detail">
+                    Tap to jump · Hold Duck to duck
+                </p>
+
+                <button id="start">JOUER / PLAY</button>
+
+            </div>
+
+        </div>
+
+        <!-- Mobile and desktop controls -->
+        <div class="controls">
+
+            <button id="jump">↑ Jump</button>
+
+            <button id="duck">↓ Duck</button>
+
+            <button id="pause">Pause</button>
+
+            <button id="sound">Sound: on</button>
+
+        </div>
+
+        <p>🎄 Merry Christmas from your Secret Santa! 🎁</p>
+
+        <small>100% GLUTEN-FREE GAMING</small>
+
+    </main>
+
+    <script>
+
+        // ==========================================
+        // 1. GAME CONFIGURATION
+        // ==========================================
+
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const $ = id => document.getElementById(id);
+
+        let WIDTH = 900;
+        const HEIGHT = 420;
+        const GROUND = 345;
+
+        const GRAVITY = 1650;
+        const JUMP_FORCE = 650;
+        const BASE_SPEED = 300;
+        const MOBILE_BASE_SPEED = 205;
+        const POINTS_PER_LEVEL = 100;
+        const SPEED_INCREMENT = 0.15;
+        let previousLevel = 0;
+        let mobile = false;
+        let playerX = 110;
+        function resizeGame() {
+            const oldWidth = WIDTH;
+            mobile = window.innerWidth < 650;
+            WIDTH = mobile ? 420 : 900;
+            playerX = mobile ? 55 : 110;
+            if (oldWidth !== WIDTH && state === "running") togglePause();
+            if (oldWidth !== WIDTH) obstacles.forEach(o => o.x += WIDTH - oldWidth);
+            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+            canvas.width = WIDTH * dpr; canvas.height = HEIGHT * dpr;
+            canvas.style.aspectRatio = `${WIDTH} / ${HEIGHT}`;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        let state = "menu";
+
+        let score = 0;
+        let bestScore = 0;
+        let elapsed = 0;
+        let speed = 0;
+
+        let spawnTimer = 0;
+        let obstacles = [];
+
+        let playerY = 0;
+        let velocityY = 0;
+        let ducking = false;
+
+        let lastTime = 0;
+        let muted = false;
+        let deathTimer;
+        let audioContext;
+        let hitFood = "";
+
+        // Load previously saved high score
+        try {
+            bestScore = Number(
+                localStorage.getItem("ouiBest")
+            ) || 0;
+        } catch (error) {
+            bestScore = 0;
+        }
+
+
+        // ==========================================
+        // 2. GLUTEN OBSTACLES
+        // ==========================================
+
+        const foods = [
+            { emoji: "🥖", name: "baguette" },
+            { emoji: "🥐", name: "croissant" },
+            { emoji: "🍞", name: "bread" },
+            { emoji: "🥨", name: "pretzel" },
+            { emoji: "🍕", name: "pizza" },
+            { emoji: "🍩", name: "doughnut" },
+            { emoji: "🍪", name: "cookie" }
+        ];
+
+
+        // ==========================================
+        // 3. RANDOM GAME-OVER MESSAGES
+        // ==========================================
+
+        const gameOverMessages = [
+            "You've been croissassinated!",
+            "Pain au trauma.",
+            "Gluten: 1. You: 0.",
+            "Oh crêpe!",
+            "Au revoir, mon amie!",
+            "Mission Impainssible.",
+            "You had one job. Avoid the bread.",
+            "Not very baguette of you.",
+            "Liberté, Égalité, Game Over.",
+            "The baguette strikes again!",
+            "France is disappointed.",
+            "Should've read the ingredients.",
+            "You cannot escape your French destiny."
+        ];
+
+
+        // ==========================================
+        // 4. CHRISTMAS SNOW PARTICLES
+        // ==========================================
+
+        const snowflakes = Array.from(
+            { length: 65 },
+            () => ({
+                x: Math.random() * WIDTH,
+                y: Math.random() * HEIGHT,
+                radius: 1 + Math.random() * 2,
+                speed: 15 + Math.random() * 35
+            })
+        );
+
+
+        // ==========================================
+        // 5. SOUND EFFECTS
+        // ==========================================
+
+        function playTone(frequency = 440, duration = 0.1) {
+
+            if (muted) return;
+
+            try {
+
+                audioContext ||= new (
+                    window.AudioContext ||
+                    window.webkitAudioContext
+                )();
+
+                audioContext.resume();
+
+                const oscillator =
+                    audioContext.createOscillator();
+
+                const gain =
+                    audioContext.createGain();
+
+                oscillator.type = "triangle";
+                oscillator.frequency.value = frequency;
+
+                gain.gain.setValueAtTime(
+                    0.07,
+                    audioContext.currentTime
+                );
+
+                gain.gain.exponentialRampToValueAtTime(
+                    0.001,
+                    audioContext.currentTime + duration
+                );
+
+                oscillator.connect(gain);
+                gain.connect(audioContext.destination);
+
+                oscillator.start();
+
+                oscillator.stop(
+                    audioContext.currentTime + duration
+                );
+
+            } catch (error) {
+                // Continue silently if audio is unsupported.
+            }
+        }
+
+
+        // French voice announcement
+        function shoutSacreBleu() {
+
+            if (muted || !window.speechSynthesis) {
+                return;
+            }
+
+            try {
+
+                speechSynthesis.cancel();
+
+                const speech =
+                    new SpeechSynthesisUtterance("Sacré bleu ! ... Non, non, non ! ... Le gluten !");
+
+                speech.lang = "fr-FR";
+                speech.rate = 1.02 + Math.random() * 0.08;
+                speech.pitch = 0.98 + Math.random() * 0.12;
+                speech.volume = 1;
+
+                // Prefer an installed French voice
+                const frenchVoice = speechSynthesis
+                    .getVoices()
+                    .find(voice =>
+                        voice.lang.startsWith("fr")
+                    );
+
+                if (frenchVoice) {
+                    speech.voice = frenchVoice;
+                }
+
+                speechSynthesis.speak(speech);
+
+            } catch (error) {
+                // Visual game-over message still works.
+            }
+        }
+
+
+        // ==========================================
+        // 6. START AND RESTART GAME
+        // ==========================================
+
+        function startGame() {
+
+            clearTimeout(deathTimer);
+
+            if (window.speechSynthesis) {
+                speechSynthesis.cancel();
+            }
+
+            state = "running";
+
+            score = 0;
+            previousLevel = 0;
+            elapsed = 0;
+
+            playerY = 0;
+            velocityY = 0;
+            ducking = false;
+
+            obstacles = [];
+
+            spawnTimer = 1.3;
+            speed = mobile ? MOBILE_BASE_SPEED : BASE_SPEED;
+
+            $("overlay").hidden = true;
+            $("pause").textContent = "Pause";
+
+            document.activeElement?.blur();
+
+            playTone(550);
+            if (window.speechSynthesis && !muted) {
+                speechSynthesis.getVoices();
+                speechSynthesis.resume();
+            }
+        }
+
+
+        // ==========================================
+        // 7. PLAYER MOVEMENT
+        // ==========================================
+
+        function jump() {
+
+            if (state !== "running") return;
+
+            // Only jump when standing on the ground
+            if (playerY === 0 && velocityY === 0) {
+
+                ducking = false;
+                velocityY = JUMP_FORCE;
+
+                playTone(650);
+            }
+        }
+
+
+        function togglePause() {
+
+            if (state === "running") {
+
+                state = "paused";
+
+                $("heading").textContent = "Pause café ☕";
+
+                $("message").textContent =
+                    "Even heroes need a break.";
+
+                $("detail").textContent = "";
+
+
+
+                $("start").textContent = "Resume";
+
+                $("overlay").hidden = false;
+
+                $("pause").textContent = "Resume";
+
+            } else if (state === "paused") {
+
+                state = "running";
+
+                $("overlay").hidden = true;
+
+                $("pause").textContent = "Pause";
+
+                document.activeElement?.blur();
+            }
+        }
+
+
+        // ==========================================
+        // 8. GAME OVER
+        // ==========================================
+
+        function gameOver(obstacle) {
+
+            if (state !== "running") return;
+
+            state = "dead";
+
+            hitFood = obstacle.name;
+
+            bestScore = Math.max(
+                bestScore,
+                Math.floor(score)
+            );
+
+            // Save high score
+            try {
+
+                localStorage.setItem(
+                    "ouiBest",
+                    bestScore
+                );
+
+            } catch (error) {
+                // The game still works without storage.
+            }
+
+            // Collision sound
+            playTone(120, 0.45);
+
+            // French voice announcement
+            shoutSacreBleu();
+            if (navigator.vibrate) navigator.vibrate(100);
+
+            // Display the dramatic SACRÉ BLEU screen
+            // before revealing the random message.
+            deathTimer = setTimeout(() => {
+
+                if (state !== "dead") return;
+
+                const randomMessage =
+                    gameOverMessages[
+                        Math.floor(
+                            Math.random() *
+                            gameOverMessages.length
+                        )
+                    ];
+
+                $("heading").textContent = "Sacré bleu ! Non, non, non ! Le gluten !";
+
+                $("message").textContent = randomMessage;
+
+                $("detail").textContent =
+                    `Hit by ${hitFood} | ` +
+                    `Score: ${Math.floor(score)} | ` +
+                    `Best: ${bestScore}`;
+
+
+
+                $("start").textContent = "↻ Try Again";
+
+                $("overlay").hidden = false;
+
+            }, 850);
+        }
+
+
+        // ==========================================
+        // 9. OBSTACLE GENERATION
+        // ==========================================
+
+        function spawnObstacle() {
+
+            const food = foods[
+                Math.floor(Math.random() * foods.length)
+            ];
+
+            // Flying obstacles appear after 8 seconds.
+            const flying =
+                elapsed > 8 && Math.random() < 0.27;
+
+            obstacles.push({
+
+                x: WIDTH + 20,
+
+                width: 46,
+
+                height: 36,
+
+                bottom: flying
+                    ? GROUND - 46
+                    : GROUND,
+
+                emoji: food.emoji,
+
+                name: food.name,
+
+                flying: flying
+            });
+        }
+
+
+        // ==========================================
+        // 10. COLLISION DETECTION
+        // ==========================================
+
+        function checkCollision(obstacle) {
+
+            const playerHeight =
+                ducking && playerY === 0 ? 39 : 74;
+
+            const playerLeft = playerX + 5;
+            const playerRight = playerX + 36;
+
+            const playerBottom = GROUND - playerY;
+
+            const playerTop =
+                playerBottom - playerHeight;
+
+            const obstacleLeft = obstacle.x + 5;
+
+            const obstacleRight =
+                obstacle.x + obstacle.width - 5;
+
+            const obstacleTop =
+                obstacle.bottom - obstacle.height + 4;
+
+            const obstacleBottom =
+                obstacle.bottom - 4;
+
+            return (
+                obstacleRight > playerLeft &&
+                obstacleLeft < playerRight &&
+                playerBottom > obstacleTop &&
+                playerTop < obstacleBottom
+            );
+        }
+
+
+        // ==========================================
+        // 11. DRAWING HELPER FUNCTIONS
+        // ==========================================
+
+        function drawRect(x, y, width, height, color) {
+
+            ctx.fillStyle = color;
+
+            ctx.fillRect(x, y, width, height);
+        }
+
+
+        function drawText(
+            text,
+            x,
+            y,
+            size,
+            color = "#ffffff",
+            align = "left"
+        ) {
+
+            ctx.font = `bold ${size}px system-ui`;
+
+            ctx.fillStyle = color;
+
+            ctx.textAlign = align;
+
+            ctx.fillText(text, x, y);
+        }
+
+
+        // ==========================================
+        // 12. PARIS BACKGROUND
+        // ==========================================
+
+        function drawSky() {
+
+            const sky = ctx.createLinearGradient(
+                0, 0, 0, HEIGHT
+            );
+
+            sky.addColorStop(0, "#192f50");
+            sky.addColorStop(1, "#e6a99c");
+
+            ctx.fillStyle = sky;
+
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            // Moon
+            ctx.fillStyle = "#ffe5ac";
+
+            ctx.beginPath();
+
+            ctx.arc(WIDTH * 0.84, 70, 32, 0, Math.PI * 2);
+
+            ctx.fill();
+        }
+
+
+        function drawBuildings() {
+
+            for (let i = 0; i < 12; i++) {
+
+                const x =
+                    i * 85 -
+                    (elapsed * speed * 0.06 % 85);
+
+                const height =
+                    55 + (i * 37 % 65);
+
+                drawRect(
+                    x,
+                    GROUND - height,
+                    77,
+                    height,
+                    "#526079"
+                );
+
+                // Illuminated windows
+                for (let j = 0; j < 3; j++) {
+
+                    for (let k = 0; k < 2; k++) {
+
+                        drawRect(
+                            x + 10 + j * 22,
+                            GROUND - height + 12 + k * 23,
+                            9,
+                            13,
+                            "#e9c28b"
+                        );
+                    }
+                }
+            }
+        }
+
+
+        function drawEiffelTower() {
+
+            ctx.save();
+            ctx.translate(WIDTH * 0.53 - 450, 0);
+            ctx.strokeStyle = "#293b53";
+
+            ctx.lineWidth = 8;
+
+            ctx.beginPath();
+
+            ctx.moveTo(365, GROUND);
+            ctx.lineTo(440, 135);
+            ctx.lineTo(450, 53);
+            ctx.lineTo(460, 135);
+            ctx.lineTo(535, GROUND);
+
+            // Horizontal platforms
+            ctx.moveTo(390, 280);
+            ctx.lineTo(510, 280);
+
+            ctx.moveTo(415, 205);
+            ctx.lineTo(485, 205);
+
+            ctx.moveTo(435, 140);
+            ctx.lineTo(465, 140);
+
+            ctx.stroke();
+            ctx.restore();
+        }
+
+
+        // ==========================================
+        // 13. CHRISTMAS TREES
+        // ==========================================
+
+        function drawChristmasTrees() {
+
+            for (let i = 0; i < 6; i++) {
+
+                const x =
+                    i * 183 -
+                    (elapsed * speed * 0.17 % 183);
+
+                // Tree trunk
+                drawRect(
+                    x + 22,
+                    300,
+                    9,
+                    45,
+                    "#75554a"
+                );
+
+                // Tree
+                ctx.fillStyle = "#244e4b";
+
+                ctx.beginPath();
+
+                ctx.moveTo(x + 26, 245);
+                ctx.lineTo(x - 5, 322);
+                ctx.lineTo(x + 57, 322);
+
+                ctx.closePath();
+                ctx.fill();
+
+                // Christmas ornaments
+                for (let j = 0; j < 4; j++) {
+
+                    ctx.fillStyle =
+                        j % 2 === 0
+                            ? "#f8ce78"
+                            : "#f36a68";
+
+                    ctx.beginPath();
+
+                    ctx.arc(
+                        x + 12 + j * 9,
+                        300 + (j % 2) * 10,
+                        3,
+                        0,
+                        Math.PI * 2
+                    );
+
+                    ctx.fill();
+                }
+            }
+        }
+
+
+        // ==========================================
+        // 14. SNOWY GROUND
+        // ==========================================
+
+        function drawGround() {
+
+            drawRect(
+                0,
+                GROUND,
+                WIDTH,
+                75,
+                "#e9e6df"
+            );
+
+            drawRect(
+                0,
+                GROUND,
+                WIDTH,
+                5,
+                "#ffffff"
+            );
+
+            // Moving ground texture
+            for (let i = 0; i < 20; i++) {
+
+                drawRect(
+                    i * 55 - (elapsed * speed % 55),
+                    374,
+                    24,
+                    3,
+                    "#c4c5c8"
+                );
+            }
+        }
+
+
+        function drawSnow(time) {
+
+            snowflakes.forEach(snow => {
+
+                ctx.fillStyle = "#ffffffbb";
+
+                ctx.beginPath();
+
+                ctx.arc(
+                    (snow.x + time * 8) % WIDTH,
+                    (snow.y + time * snow.speed) % HEIGHT,
+                    snow.radius,
+                    0,
+                    Math.PI * 2
+                );
+
+                ctx.fill();
+            });
+        }
+
+
+        // ==========================================
+        // 15. FRENCH PLAYER CHARACTER
+        // ==========================================
+
+        function drawPlayer() {
+            const running = state === "running" && playerY === 0;
+            const stride = running ? Math.sin(elapsed * 15) : 0;
+            const skin = "#e9b58e", hair = "#563526", white = "#fffdf7";
+            ctx.save();
+            ctx.translate(playerX, GROUND - playerY);
+            if (ducking && playerY === 0) ctx.scale(1, 0.49);
+            function poly(points, color) {
+                ctx.fillStyle = color; ctx.beginPath();
+                points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+                ctx.closePath(); ctx.fill();
+            }
+            // Long flowing brunette hair, behind shoulders.
+            poly([[8,-74],[30,-79],[38,-69],[35,-45],[30,-31],[12,-34],[2-stride*3,-30],[5,-55]],hair);
+            poly([[8,-65],[13,-63],[10-stride*3,-36],[5-stride*3,-33]],"#80543b");
+            // Back arm and leg.
+            poly([[12,-48],[8,-44],[3-stride*5,-30],[10-stride*5,-28],[20,-43]],skin);
+            function leg(x, swing, color) {
+                const knee=x+swing*5, foot=x+swing*10;
+                poly([[x,-25],[x+12,-25],[knee+10,-13],[foot+9,-3],[foot,-3],[knee,-12]],color);
+                drawRect(foot-1,-5,15,5,white);
+                drawRect(foot-1,-1,15,1,"#b5a99b");
+            }
+            leg(20,-stride,"#ae9271");
+            leg(8,stride,"#d1b793");
+            drawRect(8,-29,25,7,"#c4a783");
+            // Neck and face.
+            drawRect(19,-57,10,13,skin);
+            poly([[13,-72],[30,-73],[36,-64],[36,-54],[29,-49],[19,-52],[13,-60]],skin);
+            poly([[7,-70],[14,-79],[30,-79],[38,-70],[32,-67],[23,-73],[16,-62],[11,-53]],hair);
+            drawRect(29,-64,3,3,"#332820");
+            drawRect(31,-55,5,2,"#b86f65");
+            // Off-the-shoulder white top with exposed shoulders.
+            poly([[10,-47],[31,-47],[38,-41],[33,-34],[30,-28],[10,-28],[8,-36],[3,-40]],white);
+            poly([[10,-49],[31,-49],[35,-44],[8,-44]],skin);
+            drawRect(10,-30,20,2,"#e3ded6");
+            // Front arm swings with running.
+            poly([[31,-43],[37,-41],[35+stride*5,-32],[43+stride*5,-34],[45+stride*5,-29],[32+stride*5,-26],[28,-35]],skin);
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 16. DRAW GLUTEN OBSTACLES
+        // ==========================================
+
+        function drawObstacles() {
+
+            obstacles.forEach(obstacle => {
+
+                ctx.font = "43px system-ui";
+
+                ctx.textAlign = "center";
+
+                ctx.fillText(
+                    obstacle.emoji,
+                    obstacle.x + obstacle.width / 2,
+                    obstacle.bottom - 3
+                );
+
+                // Motion indicator for flying foods
+                if (obstacle.flying) {
+
+                    drawText(
+                        "~",
+                        obstacle.x + obstacle.width / 2,
+                        obstacle.bottom - 49,
+                        16,
+                        "#ffffff",
+                        "center"
+                    );
+                }
+            });
+        }
+
+
+        // ==========================================
+        // 17. SCORE DISPLAY
+        // ==========================================
+
+        function drawScore() {
+
+            drawText(
+                "SCORE " +
+                String(Math.floor(score)).padStart(5, "0"),
+                20,
+                32,
+                21
+            );
+
+            drawText(
+                "BEST " +
+                String(bestScore).padStart(5, "0"),
+                WIDTH - 20,
+                32,
+                21,
+                "#ffffff",
+                "right"
+            );
+
+            drawText("LEVEL " + (Math.floor(score / POINTS_PER_LEVEL) + 1),
+                WIDTH / 2, 55, 16, "#ffe3a5", "center");
+
+            // Christmas message after reaching 500 points
+            if (score >= 500) {
+
+                drawText(
+                    "JOYEUX NOËL! 🎁",
+                    WIDTH / 2,
+                    80,
+                    20,
+                    "#ffe3a5",
+                    "center"
+                );
+            }
+        }
+
+
+        // ==========================================
+        // 18. RENDER GAME
+        // ==========================================
+
+        function render(time) {
+
+            ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+            drawSky();
+
+            drawBuildings();
+
+            drawEiffelTower();
+
+            drawChristmasTrees();
+
+            drawGround();
+
+            drawSnow(time);
+
+            drawPlayer();
+
+            drawObstacles();
+
+            drawScore();
+
+            // Dramatic collision screen
+            if (
+                state === "dead" &&
+                $("overlay").hidden
+            ) {
+
+                drawRect(
+                    0,
+                    0,
+                    WIDTH,
+                    HEIGHT,
+                    "#9c233b88"
+                );
+
+                drawText(
+                    "SACRÉ BLEU!",
+                    WIDTH / 2,
+                    HEIGHT / 2,
+                    mobile ? 43 : 64,
+                    "#ffffff",
+                    "center"
+                );
+            }
+        }
+
+
+        // ==========================================
+        // 19. UPDATE GAME PHYSICS
+        // ==========================================
+
+        function update(deltaTime) {
+
+            if (state !== "running") return;
+
+            elapsed += deltaTime;
+
+            // Increase speed at each 100-point milestone.
+            score += deltaTime * 10;
+            const level = Math.floor(score / POINTS_PER_LEVEL);
+            const startingSpeed = mobile ? MOBILE_BASE_SPEED : BASE_SPEED;
+            speed = Math.min(startingSpeed * (1 + level * SPEED_INCREMENT),
+                             mobile ? 500 : 750);
+
+            if (level > previousLevel) {
+                previousLevel = level;
+                playTone(880, 0.15);
+                if (!muted && navigator.vibrate) navigator.vibrate([50, 50, 50]);
+            }
+
+            // Apply jump movement and gravity
+            playerY += velocityY * deltaTime;
+
+            velocityY -= GRAVITY * deltaTime;
+
+            // Prevent player falling below ground
+            if (playerY <= 0) {
+
+                playerY = 0;
+
+                velocityY = 0;
+            }
+
+            // Generate new obstacles
+            spawnTimer -= deltaTime;
+
+            if (spawnTimer <= 0) {
+
+                spawnObstacle();
+
+                spawnTimer = (
+                    Math.max(300, speed * 1.15) + Math.random() * 160
+                ) / speed;
+            }
+
+            // Move obstacles towards the player
+            for (const obstacle of obstacles) {
+
+                obstacle.x -= speed * deltaTime;
+
+                if (checkCollision(obstacle)) {
+
+                    gameOver(obstacle);
+
+                    break;
+                }
+            }
+
+            // Remove obstacles outside the screen
+            obstacles = obstacles.filter(
+                obstacle => obstacle.x > -60
+            );
+        }
+
+
+        // ==========================================
+        // 20. MAIN GAME LOOP
+        // ==========================================
+
+        function gameLoop(timestamp) {
+
+            const deltaTime = Math.min(
+                0.035,
+                (timestamp - lastTime) / 1000 || 0
+            );
+
+            lastTime = timestamp;
+
+            update(deltaTime);
+
+            render(timestamp / 1000);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+
+        // ==========================================
+        // 21. BUTTON CONTROLS
+        // ==========================================
+
+        $("start").addEventListener("click", () => {
+
+            if (state === "paused") {
+
+                togglePause();
+
+            } else {
+
+                startGame();
+            }
+        });
+
+
+        $("pause").addEventListener(
+            "click",
+            togglePause
+        );
+
+
+        $("jump").addEventListener(
+            "pointerdown",
+            event => {
+
+                event.preventDefault();
+
+                jump();
+            }
+        );
+
+
+        $("duck").addEventListener(
+            "pointerdown",
+            event => {
+
+                event.preventDefault();
+
+                ducking = true;
+
+                $("duck").setPointerCapture(
+                    event.pointerId
+                );
+            }
+        );
+
+
+        ["pointerup", "pointercancel", "lostpointercapture"]
+            .forEach(eventName => {
+
+                $("duck").addEventListener(
+                    eventName,
+                    () => {
+                        ducking = false;
+                    }
+                );
+            });
+
+
+        $("sound").addEventListener("click", () => {
+
+            muted = !muted;
+
+            $("sound").textContent =
+                "Sound: " + (muted ? "off" : "on");
+
+            if (muted && window.speechSynthesis) {
+
+                speechSynthesis.cancel();
+            }
+
+            document.activeElement?.blur();
+        });
+
+
+        // Tap the game screen to jump
+        canvas.addEventListener(
+            "pointerdown",
+            jump
+        );
+
+
+        // ==========================================
+        // 22. KEYBOARD CONTROLS
+        // ==========================================
+
+        window.addEventListener("keydown", event => {
+
+            const activeTag =
+                document.activeElement?.tagName;
+
+            if (
+                ["Space", "ArrowUp", "ArrowDown"]
+                    .includes(event.code) &&
+                !["BUTTON", "SELECT"].includes(activeTag)
+            ) {
+
+                event.preventDefault();
+            }
+
+            if (
+                event.repeat ||
+                ["BUTTON", "SELECT"].includes(activeTag)
+            ) {
+                return;
+            }
+
+            // Jump, start or restart
+            if (
+                event.code === "Space" ||
+                event.code === "ArrowUp"
+            ) {
+
+                if (
+                    state === "menu" ||
+                    (
+                        state === "dead" &&
+                        !$("overlay").hidden
+                    )
+                ) {
+
+                    startGame();
+
+                } else if (state === "paused") {
+
+                    togglePause();
+
+                } else {
+
+                    jump();
+                }
+            }
+
+            // Duck
+            if (event.code === "ArrowDown") {
+
+                ducking = true;
+            }
+
+            // Pause
+            if (
+                event.code === "KeyP" ||
+                event.code === "Escape"
+            ) {
+
+                togglePause();
+            }
+        });
+
+
+        window.addEventListener("keyup", event => {
+
+            if (event.code === "ArrowDown") {
+
+                ducking = false;
+            }
+        });
+
+
+        // Automatically pause when switching tabs
+        window.addEventListener("blur", () => {
+
+            ducking = false;
+
+            if (state === "running") {
+
+                togglePause();
+            }
+        });
+
+
+        // ==========================================
+        // 23. INITIALISE GAME
+        // ==========================================
+
+        resizeGame();
+        window.addEventListener("resize", resizeGame);
+        document.addEventListener("visibilitychange", () => { if (document.hidden && state === "running") togglePause(); });
+        requestAnimationFrame(gameLoop);
+
+    </script>
+
+</body>
+
+</html>
